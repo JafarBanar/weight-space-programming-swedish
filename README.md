@@ -52,15 +52,18 @@ python3.12 -m venv .venv
 
 `run_all.sh` (round 1), `run_round2.sh` (round 2) and `run_round3.sh` (round 3: `dev` tunes and freezes every method,
 `test` runs the frozen methods once, `all` does both) download the pinned models and public data, then run every
-stage. Each stage caches its output in `results/`; the committed `results/` therefore lets you rebuild all tables
-and figures in seconds:
+main stage. Each stage caches its output in `results/`, so the committed `results/` lets you rebuild the tables and
+figures without generating any answers again. `analyze_extras.py` and `analyze_round3.py` still download the MKQA
+file, and `analyze_extras.py` also downloads the main model:
 
 ```bash
 .venv/bin/python src/analyze.py && .venv/bin/python src/analyze_round2.py && .venv/bin/python src/analyze_extras.py && .venv/bin/python src/analyze_round3.py
 ```
 
-Delete `results/` to recompute everything from scratch. Run the model scripts one at a time: on Apple hardware two
-at once will exhaust memory.
+To recompute from scratch, move `results/` aside and keep the copy. The three run scripts do not call `run_extras.py`,
+`second_detector.py`, `validate_detector.py` or `check_language_sources.py`, and
+`results/llm_language_review.md` is not produced by a script. Run the model scripts one at a time: on Apple hardware
+two at once will exhaust memory.
 
 A two-minute check that your setup reproduces the committed outputs:
 
@@ -92,7 +95,7 @@ To rebuild the PDF report (needs XeLaTeX):
 cd report && xelatex report.tex && xelatex report.tex
 ```
 
-Decoding is greedy and every random choice is seeded (seed 0). Half-precision arithmetic differs slightly between
+Decoding is greedy, except for a sampled-decoding robustness check in round 3, and random choices are seeded. Half-precision arithmetic differs slightly between
 MPS, CUDA and CPU, so some answers may differ on other hardware.
 
 ## Configuration
@@ -103,7 +106,7 @@ MPS, CUDA and CPU, so some answers may differ on other hardware.
 | Survey models (round 2) | `Qwen/Qwen2.5-0.5B-Instruct` @ `7ae55760`, `utter-project/EuroLLM-1.7B-Instruct` @ `a25c7fa6`, `Qwen/Qwen3-1.7B` @ `70d244cc` (thinking disabled); full hashes in `src/download_models.py`. All Apache-2.0 |
 | Precision / device | float16, Apple MPS (PyTorch 2.15.0, Transformers 5.23.0; all versions in `requirements.txt`) |
 | Decoding | greedy, 48 new tokens (40 for notice questions), each model's default system prompt unless stated |
-| Seeds | 0 for prompt shuffling, data selection and bootstrap; 0–4 and 200–201 for random-neuron controls |
+| Seeds | 0 for prompt shuffling, data selection and bootstrap; 3 for the round-3 question split; 0–4 and 200–201 for random-neuron controls; 300–304 for random rank-3 edits; 11–13 for sampled decoding |
 | Round-1 edit (W0, pre-registered) | output columns of layer 23 neuron 981 and layer 22 neuron 1821 in `mlp.down_proj` set to zero |
 | Round-2 edit (W0a, pre-registered) | output column of layer 23 neuron 981 set to zero |
 | Language detector | `lingua-language-detector` 2.2.0, 11 candidate languages |
@@ -156,4 +159,3 @@ logs/                  run logs
   `src/fetch_data.py`.
 * Model weights are downloaded from Hugging Face and not redistributed. Every edit is fully specified by neuron
   indices or by the small files listed under Configuration, so no edited checkpoint needs to be shared.
-* `requirements.txt` gains `langdetect` for the second language identifier (round 3 only).
